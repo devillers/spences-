@@ -3,6 +3,9 @@
 import { useState } from "react"
 import { useToast } from "@/components/shared/Toast"
 import { ReceiptPreview } from "@/components/receipts/ReceiptPreview"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card"
+import { Button } from "@/components/ui/Button"
+import { UploadCloud } from "lucide-react"
 
 export function ReceiptCapture({
   onUploaded
@@ -32,25 +35,31 @@ export function ReceiptCapture({
   }
 
   return (
-    <div className="rounded-2xl border bg-white p-4">
-      <div className="text-sm font-semibold">Ticket de caisse</div>
-      <div className="mt-3 flex flex-col gap-3">
-        <input
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={(e) => setFile(e.target.files?.[0] || null)}
-        />
-        {file ? <ReceiptPreview file={file} /> : null}
-        <button
-          onClick={upload}
-          disabled={!file || loading}
-          className="rounded-lg border px-3 py-2 text-sm hover:bg-zinc-50 disabled:opacity-60"
-        >
-          {loading ? "Upload..." : "Uploader"}
-        </button>
-      </div>
-    </div>
+    <Card>
+      <CardHeader>
+        <CardTitle>Ticket de caisse</CardTitle>
+        <div className="mt-1 text-sm text-muted-foreground">
+          Ajoutez une photo (mobile) pour déclencher l’OCR Azure.
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className="flex flex-col gap-3">
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(e) => setFile(e.target.files?.[0] || null)}
+            className="block w-full rounded-xl border bg-card px-3 py-2 text-sm text-foreground file:mr-4 file:rounded-xl file:border-0 file:bg-muted file:px-3 file:py-2 file:text-sm file:font-medium file:text-foreground hover:file:bg-muted/80"
+          />
+
+          {file ? <ReceiptPreview file={file} /> : null}
+
+          <Button onClick={upload} loading={loading} disabled={!file}>
+            <UploadCloud className="h-4 w-4" />
+            Uploader
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   )
 }
-

@@ -11,7 +11,6 @@ export function ReceiptPreview({ file }: { file: File }) {
   }, [file])
 
   return url ? (
-    <img src={url} alt="Ticket" className="max-h-64 w-full rounded-lg border object-contain" />
+    <img src={url} alt="Ticket" className="max-h-64 w-full rounded-2xl border bg-muted/20 object-contain" />
   ) : null
 }
-

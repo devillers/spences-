@@ -15,6 +15,11 @@ export async function GET() {
   if (session.user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 
   await dbConnect()
+  await User.updateMany(
+    { "projectPermissions.level": "viewer_plus" },
+    { $set: { "projectPermissions.$[p].level": "viewer" } },
+    { arrayFilters: [{ "p.level": "viewer_plus" }] }
+  )
   const projects = await Project.find().select({ name: 1, slug: 1 }).sort({ createdAt: -1 }).lean()
   const users = await User.find()
     .select({ name: 1, email: 1, status: 1, role: 1, projectPermissions: 1 })
@@ -46,6 +51,10 @@ export async function POST(req: Request) {
   const user = await User.findById(parsed.data.userId)
   if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 })
 
+  for (const p of user.projectPermissions) {
+    if (String(p.level) === "viewer_plus") p.level = "viewer"
+  }
+
   const pid = new mongoose.Types.ObjectId(parsed.data.projectId)
   const idx = user.projectPermissions.findIndex((p) => p.projectId.toString() === parsed.data.projectId)
   if (idx >= 0) user.projectPermissions[idx].level = parsed.data.level
@@ -54,4 +63,3 @@ export async function POST(req: Request) {
   await user.save()
   return NextResponse.json({ ok: true })
 }
-

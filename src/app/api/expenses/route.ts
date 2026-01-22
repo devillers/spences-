@@ -5,9 +5,10 @@ import { authOptions } from "@/lib/auth/nextauth"
 import { dbConnect } from "@/lib/db/mongoose"
 import { Expense } from "@/lib/db/models/Expense"
 import { User } from "@/lib/db/models/User"
-import { canViewAllExpenses, getPermissionLevel, isApprovedOrAdmin } from "@/lib/auth/rbac"
+import { canEditOthersExpenses, canViewAllExpenses, getPermissionLevel, isApprovedOrAdmin } from "@/lib/auth/rbac"
 import { ExpenseSchema } from "@/lib/validators/expense.schema"
 import { computeVatParts } from "@/lib/utils/money"
+import { computeBaseEUR, type SupportedCurrency } from "@/lib/utils/fx"
 
 export const runtime = "nodejs"
 
@@ -71,6 +72,7 @@ export async function POST(req: Request) {
       parsed.data.projectId
     )
     if (!level) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    if (!canEditOthersExpenses(level)) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
   }
 
   const date = new Date(parsed.data.date)
@@ -83,6 +85,15 @@ export async function POST(req: Request) {
     vatRate: parsed.data.vatRate
   })
 
+  const currency = (parsed.data.currency ?? "EUR") as SupportedCurrency
+  const ttc = vat.amountTTC ?? parsed.data.amountTTC
+  let fx: { amountBaseEUR: number; fxRate: number; fxDate: string }
+  try {
+    fx = await computeBaseEUR({ amount: ttc, currency, date })
+  } catch {
+    return NextResponse.json({ error: "FX unavailable" }, { status: 502 })
+  }
+
   const expense = await Expense.create({
     projectId: new mongoose.Types.ObjectId(parsed.data.projectId),
     createdBy: new mongoose.Types.ObjectId(session.user.id),
@@ -90,11 +101,14 @@ export async function POST(req: Request) {
     category: parsed.data.category,
     vendor: parsed.data.vendor,
     description: parsed.data.description,
-    currency: parsed.data.currency ?? "EUR",
+    currency,
     amountHT: vat.amountHT,
     vatRate: vat.vatRate,
     amountVAT: vat.amountVAT,
-    amountTTC: vat.amountTTC ?? parsed.data.amountTTC,
+    amountTTC: ttc,
+    amountBaseEUR: fx.amountBaseEUR,
+    fxRate: fx.fxRate,
+    fxDate: fx.fxDate,
     paymentMethod: parsed.data.paymentMethod,
     receiptId: parsed.data.receiptId ? new mongoose.Types.ObjectId(parsed.data.receiptId) : undefined
   })

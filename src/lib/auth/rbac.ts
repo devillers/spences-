@@ -11,14 +11,17 @@ export function isApprovedOrAdmin(user: SessionUser) {
 }
 
 export function getPermissionLevel(
-  permissions: Array<{ projectId: string; level: ProjectPermissionLevel }>,
+  permissions: Array<{ projectId: string; level: string }>,
   projectId: string
 ) {
-  return permissions.find((p) => p.projectId === projectId)?.level ?? null
+  const raw = permissions.find((p) => p.projectId === projectId)?.level
+  if (raw === "editor") return "editor"
+  if (raw === "viewer" || raw === "viewer_plus") return "viewer"
+  return null
 }
 
 export function canViewAllExpenses(level: ProjectPermissionLevel | null) {
-  return level === "viewer_plus" || level === "editor"
+  return level === "viewer" || level === "editor"
 }
 
 export function canEditOthersExpenses(level: ProjectPermissionLevel | null) {

@@ -3,6 +3,12 @@
 import { useEffect, useMemo, useState } from "react"
 import { useToast } from "@/components/shared/Toast"
 import { ApproveUserModal } from "@/components/admin/ApproveUserModal"
+import { Eye, RefreshCw, XCircle, Users } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card"
+import { Button } from "@/components/ui/Button"
+import { Badge } from "@/components/ui/Badge"
+import { Skeleton } from "@/components/ui/Skeleton"
+import { Table, TableEmptyRow, Td, Th, THead, Tr } from "@/components/ui/Table"
 
 type UserRow = { _id: string; name?: string; email: string; status: string; role: string; createdAt: string }
 
@@ -51,66 +57,100 @@ export function PendingUsersTable() {
   }
 
   return (
-    <div className="rounded-2xl border bg-white p-4">
-      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-        <div>
-          <div className="text-sm font-semibold">Demandes de comptes</div>
-          <div className="text-sm text-zinc-600">
-            {loading ? "Chargement..." : `${pendingCount} pending · ${approvedCount} approved`}
+    <Card>
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <CardTitle className="uppercase font-thin text-xl text-orange-500 mb-6">Demandes de comptes </CardTitle>
+         
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Badge variant="warning">{loading ? "…" : pendingCount} pending</Badge>
+            <Badge variant="success">{loading ? "…" : approvedCount} approved</Badge>
           </div>
         </div>
-        <button onClick={reload} className="rounded-lg border px-3 py-2 text-sm hover:bg-zinc-50">
+        <Button variant="secondary" onClick={reload} className="sm:shrink-0">
+          <RefreshCw className="h-4 w-4" />
           Rafraîchir
-        </button>
-      </div>
+        </Button>
+      </CardHeader>
 
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b bg-zinc-50 text-xs text-zinc-600">
-            <tr>
-              <th className="px-3 py-2">Nom</th>
-              <th className="px-3 py-2">Email</th>
-              <th className="px-3 py-2">Créé le</th>
-              <th className="px-3 py-2"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {pending.map((u) => (
-              <tr key={u._id} className="border-b last:border-b-0">
-                <td className="px-3 py-2">{u.name || "-"}</td>
-                <td className="px-3 py-2">{u.email}</td>
-                <td className="px-3 py-2">{new Date(u.createdAt).toISOString().slice(0, 10)}</td>
-                <td className="px-3 py-2 text-right">
-                  <div className="inline-flex gap-2">
-                    <button
-                      onClick={() => {
-                        setSelected(u)
-                        setModalOpen(true)
-                      }}
-                      className="rounded-lg border px-2 py-1 text-xs hover:bg-zinc-50"
-                    >
-                      Ouvrir
-                    </button>
-                    <button
-                      onClick={() => setApproval(u._id, "rejected")}
-                      className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-xs text-rose-700 hover:bg-rose-100"
-                    >
-                      Refuser
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {!loading && pending.length === 0 ? (
+      <CardContent>
+        <div className="overflow-x-auto">
+          <Table>
+            <THead sticky className="border-b">
               <tr>
-                <td colSpan={4} className="px-3 py-8 text-center text-sm text-zinc-500">
-                  Aucune demande en attente.
-                </td>
+                <Th>Nom</Th>
+                <Th>Email</Th>
+                <Th>Créé le</Th>
+                <Th className="text-right"></Th>
               </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
+            </THead>
+            <tbody>
+              {loading ? (
+                <>
+                  {[0, 1, 2].map((k) => (
+                    <Tr key={k}>
+                      <Td><Skeleton className="h-4 w-32" /></Td>
+                      <Td><Skeleton className="h-4 w-56" /></Td>
+                      <Td><Skeleton className="h-4 w-24" /></Td>
+                      <Td className="text-right">
+                        <div className="inline-flex items-center gap-2">
+                          <Skeleton className="h-10 w-10" />
+                          <Skeleton className="h-10 w-10" />
+                        </div>
+                      </Td>
+                    </Tr>
+                  ))}
+                </>
+              ) : (
+                pending.map((u) => (
+                  <Tr key={u._id}>
+                    <Td className="font-medium text-foreground">{u.name || "—"}</Td>
+                    <Td className="text-muted-foreground">{u.email}</Td>
+                    <Td className="text-muted-foreground">{new Date(u.createdAt).toISOString().slice(0, 10)}</Td>
+                    <Td className="text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <Button
+                          variant="secondary"
+                          size="icon"
+                          onClick={() => {
+                            setSelected(u)
+                            setModalOpen(true)
+                          }}
+                          aria-label="Ouvrir"
+                          title="Ouvrir"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="icon"
+                          onClick={() => void setApproval(u._id, "rejected")}
+                          aria-label="Refuser"
+                          title="Refuser"
+                        >
+                          <XCircle className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </Td>
+                  </Tr>
+                ))
+              )}
+
+              {!loading && pending.length === 0 ? (
+                <TableEmptyRow colSpan={4}>
+                  <div className="mx-auto flex max-w-md flex-col items-center gap-2">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl border bg-muted text-muted-foreground">
+                      <Users className="h-5 w-5" />
+                    </div>
+                    <div className="text-sm font-semibold text-foreground">Aucune demande en attente</div>
+                    <div className="text-sm text-muted-foreground">Les nouvelles inscriptions apparaîtront ici.</div>
+                  </div>
+                </TableEmptyRow>
+              ) : null}
+            </tbody>
+          </Table>
+        </div>
+      </CardContent>
 
       <ApproveUserModal
         open={modalOpen}
@@ -119,7 +159,6 @@ export function PendingUsersTable() {
         onApprove={() => selected && setApproval(selected._id, "approved")}
         onReject={() => selected && setApproval(selected._id, "rejected")}
       />
-    </div>
+    </Card>
   )
 }
-

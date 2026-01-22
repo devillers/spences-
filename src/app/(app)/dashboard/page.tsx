@@ -3,6 +3,7 @@ import Link from "next/link"
 import { authOptions } from "@/lib/auth/nextauth"
 import { MotionWrapper } from "@/components/motion/MotionWrapper"
 import { Dashboard } from "@/components/projects/ProjectSelect"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card"
 
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions)
@@ -15,20 +16,29 @@ export default async function DashboardPage() {
   if (session.user.role !== "admin" && status !== "approved") {
     return (
       <MotionWrapper>
-        <div className="rounded-2xl border bg-white p-6">
-          <h1 className="text-lg font-semibold">Compte en attente</h1>
-          <p className="mt-2 text-sm text-zinc-600">
-            Votre compte est actuellement <span className="font-medium">{status}</span>. Un administrateur doit valider
-            votre accès avant de pouvoir créer des projets et des dépenses.
-          </p>
-          <div className="mt-4 text-sm text-zinc-600">
-            Si vous êtes admin : <Link href="/admin/dashboard" className="underline">accéder au dashboard admin</Link>
-          </div>
-        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Compte en attente</CardTitle>
+            <div className="mt-1 text-sm text-muted-foreground">
+              Votre compte est actuellement <span className="font-medium text-foreground">{status}</span>. Un administrateur
+              doit valider votre accès avant de pouvoir créer des projets et des dépenses.
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-sm text-muted-foreground">
+              Si vous êtes admin :{" "}
+              <Link
+                href="/admin/dashboard"
+                className="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
+              >
+                accéder au dashboard admin
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
       </MotionWrapper>
     )
   }
 
   return <Dashboard />
 }
-

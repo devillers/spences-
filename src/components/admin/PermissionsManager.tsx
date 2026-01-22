@@ -2,6 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { useToast } from "@/components/shared/Toast"
+import { PageHeader } from "@/components/layout/PageHeader"
+import { Card, CardContent, CardTitle, CardHeader } from "@/components/ui/Card"
+import { Button } from "@/components/ui/Button"
+import { Select } from "@/components/ui/Select"
+import { Table, TableEmptyRow, Td, Th, THead, Tr } from "@/components/ui/Table"
+import { RefreshCw, Shield } from "lucide-react"
+import { Skeleton } from "@/components/ui/Skeleton"
 
 type Project = { _id: string; name: string; slug: string }
 type User = {
@@ -10,7 +17,7 @@ type User = {
   email: string
   status: string
   role: string
-  projectPermissions: Array<{ projectId: string; level: "viewer" | "viewer_plus" | "editor" }>
+  projectPermissions: Array<{ projectId: string; level: "viewer" | "editor" }>
 }
 
 export function PermissionsManager() {
@@ -62,66 +69,93 @@ export function PermissionsManager() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <div className="rounded-2xl border bg-white p-6">
-        <h1 className="text-lg font-semibold">Permissions par projet</h1>
-        <p className="mt-1 text-sm text-zinc-600">Attribuez viewer / viewer_plus / editor.</p>
+    <div className="flex flex-col gap-4">
+    
 
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <select
+      <Card>
+        <CardContent className="flex flex-col gap-4 py-5">
+      
+           <CardTitle className="uppercase font-thin text-xl text-orange-500">Roles utilisateurs </CardTitle>
+            <PageHeader
+                title=""
+                className="uppercase font-thin "
+                description="Déterminez le niveau d'accès de chaque utilisateur par projet."
+                actions={
+                      <Button variant="secondary" onClick={() => void reload()} loading={loading}>
+                         <RefreshCw className="h-4 w-4" />
+                          Rafraîchir
+                      </Button>
+                       }
+          />
+          <Select
+            label=""
             value={selectedUserId}
             onChange={(e) => setSelectedUserId(e.target.value)}
-            className="w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-zinc-200 sm:w-[420px]"
+            disabled={loading}
           >
+            {users.length === 0 ? <option value="">{loading ? "Chargement…" : "Aucun utilisateur"}</option> : null}
             {users.map((u) => (
               <option key={u._id} value={u._id}>
                 {(u.name ? `${u.name} · ` : "") + u.email} ({u.status})
               </option>
             ))}
-          </select>
-          <button onClick={reload} className="rounded-lg border px-3 py-2 text-sm hover:bg-zinc-50">
-            {loading ? "Chargement..." : "Rafraîchir"}
-          </button>
-        </div>
+          </Select>
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b bg-zinc-50 text-xs text-zinc-600">
-              <tr>
-                <th className="px-3 py-2">Projet</th>
-                <th className="px-3 py-2">Niveau</th>
-              </tr>
-            </thead>
-            <tbody>
-              {projects.map((p) => (
-                <tr key={p._id} className="border-b last:border-b-0">
-                  <td className="px-3 py-2">{p.name}</td>
-                  <td className="px-3 py-2">
-                    <select
-                      value={levelFor(p._id)}
-                      onChange={(e) => setLevel(p._id, e.target.value)}
-                      className="rounded-lg border bg-white px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-zinc-200"
-                    >
-                      <option value="none">none</option>
-                      <option value="viewer">viewer</option>
-                      <option value="viewer_plus">viewer_plus</option>
-                      <option value="editor">editor</option>
-                    </select>
-                  </td>
-                </tr>
-              ))}
-              {projects.length === 0 ? (
+          <div className="overflow-x-auto">
+            <Table>
+              <THead sticky className="border-b">
                 <tr>
-                  <td colSpan={2} className="px-3 py-8 text-center text-sm text-zinc-500">
-                    Aucun projet.
-                  </td>
+                  <Th>Projet</Th>
+                  <Th>Niveau</Th>
                 </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </div>
+              </THead>
+              <tbody>
+                {loading ? (
+                  <>
+                    {[0, 1, 2, 3].map((k) => (
+                      <Tr key={k}>
+                        <Td><Skeleton className="h-4 w-48" /></Td>
+                        <Td><Skeleton className="h-10 w-40" /></Td>
+                      </Tr>
+                    ))}
+                  </>
+                ) : (
+                  projects.map((p) => (
+                    <Tr key={p._id}>
+                      <Td className="font-medium text-foreground">{p.name}</Td>
+                      <Td>
+                        <Select
+                          value={levelFor(p._id)}
+                          onChange={(e) => void setLevel(p._id, e.target.value)}
+                          className="h-9"
+                        >
+                          <option value="none">none</option>
+                          <option value="viewer">viewer</option>
+                          <option value="editor">editor</option>
+                        </Select>
+                      </Td>
+                    </Tr>
+                  ))
+                )}
+
+                {!loading && projects.length === 0 ? (
+                  <TableEmptyRow colSpan={2}>
+                    <div className="mx-auto flex max-w-md flex-col items-center gap-2">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-2xl border bg-muted text-muted-foreground">
+                        <Shield className="h-5 w-5" />
+                      </div>
+                      <div className="text-sm font-semibold text-foreground">Aucun projet</div>
+                      <div className="text-sm text-muted-foreground">
+                        Créez un projet depuis le dashboard pour attribuer des permissions.
+                      </div>
+                    </div>
+                  </TableEmptyRow>
+                ) : null}
+              </tbody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }
-

@@ -33,7 +33,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed right-4 top-4 z-50 flex w-[min(92vw,380px)] flex-col gap-2">
+      <div className="pointer-events-none fixed bottom-4 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 flex-col gap-2 sm:left-auto sm:bottom-auto sm:right-4 sm:top-4 sm:translate-x-0">
         <AnimatePresence>
           {items.map((t) => (
             <motion.div
@@ -43,17 +43,29 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               exit={{ opacity: 0, y: -10, scale: 0.98 }}
               transition={{ duration: 0.18 }}
               className={[
-                "pointer-events-auto rounded-lg border px-3 py-2 text-sm shadow-sm",
-                t.kind === "success" && "border-emerald-200 bg-emerald-50 text-emerald-900",
-                t.kind === "error" && "border-rose-200 bg-rose-50 text-rose-900",
-                t.kind === "info" && "border-zinc-200 bg-white text-zinc-900"
+                "pointer-events-auto rounded-2xl border bg-card/95 px-4 py-3 text-sm shadow-xl shadow-black/10 backdrop-blur",
+                t.kind === "success" && "border-success/25",
+                t.kind === "error" && "border-danger/25",
+                t.kind === "info" && "border-border"
               ]
                 .filter(Boolean)
                 .join(" ")}
               role="status"
               aria-live="polite"
             >
-              {t.message}
+              <div className="flex items-start gap-3">
+                <div
+                  className={[
+                    "mt-0.5 h-2 w-2 rounded-full",
+                    t.kind === "success" && "bg-success",
+                    t.kind === "error" && "bg-danger",
+                    t.kind === "info" && "bg-primary"
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                />
+                <div className="text-foreground">{t.message}</div>
+              </div>
             </motion.div>
           ))}
         </AnimatePresence>
@@ -67,4 +79,3 @@ export function useToast() {
   if (!ctx) throw new Error("useToast must be used within ToastProvider")
   return ctx
 }
-

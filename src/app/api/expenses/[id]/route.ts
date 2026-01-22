@@ -8,6 +8,7 @@ import { User } from "@/lib/db/models/User"
 import { canEditOthersExpenses, getPermissionLevel, isApprovedOrAdmin } from "@/lib/auth/rbac"
 import { UpdateExpenseSchema } from "@/lib/validators/expense.schema"
 import { computeVatParts } from "@/lib/utils/money"
+import { computeBaseEUR, type SupportedCurrency } from "@/lib/utils/fx"
 
 export const runtime = "nodejs"
 
@@ -28,13 +29,13 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   const expense = await Expense.findById(params.id)
   if (!expense) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
-  const isOwner = expense.createdBy.toString() === session.user.id
-  if (session.user.role !== "admin" && !isOwner) {
+  if (session.user.role !== "admin") {
     const user = await User.findById(session.user.id).lean()
     const level = getPermissionLevel(
       (user?.projectPermissions ?? []).map((p) => ({ projectId: p.projectId.toString(), level: p.level })),
       expense.projectId.toString()
     )
+    if (!level) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     if (!canEditOthersExpenses(level)) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
   }
 
@@ -65,6 +66,19 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (parsed.data.amountTTC !== undefined || expense.amountTTC != null)
     expense.amountTTC = vat.amountTTC ?? expense.amountTTC
 
+  const currency = (expense.currency || "EUR").toUpperCase()
+  if (currency !== "EUR" && currency !== "USD" && currency !== "GBP") {
+    return NextResponse.json({ error: "Unsupported currency" }, { status: 400 })
+  }
+  try {
+    const fx = await computeBaseEUR({ amount: expense.amountTTC, currency: currency as SupportedCurrency, date: expense.date })
+    expense.amountBaseEUR = fx.amountBaseEUR
+    expense.fxRate = fx.fxRate
+    expense.fxDate = fx.fxDate
+  } catch {
+    return NextResponse.json({ error: "FX unavailable" }, { status: 502 })
+  }
+
   await expense.save()
   return NextResponse.json({ expense: expense.toObject() })
 }
@@ -81,8 +95,15 @@ export async function DELETE(_: Request, ctx: { params: Promise<{ id: string }> 
   const expense = await Expense.findById(params.id).lean()
   if (!expense) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
-  const isOwner = expense.createdBy.toString() === session.user.id
-  if (session.user.role !== "admin" && !isOwner) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  if (session.user.role !== "admin") {
+    const user = await User.findById(session.user.id).lean()
+    const level = getPermissionLevel(
+      (user?.projectPermissions ?? []).map((p) => ({ projectId: p.projectId.toString(), level: p.level })),
+      expense.projectId.toString()
+    )
+    if (!level) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    if (!canEditOthersExpenses(level)) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  }
 
   await Expense.deleteOne({ _id: expense._id })
   return NextResponse.json({ ok: true })

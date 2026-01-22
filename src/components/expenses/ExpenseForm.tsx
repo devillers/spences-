@@ -1,7 +1,10 @@
 "use client"
 
 import { useToast } from "@/components/shared/Toast"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { Button } from "@/components/ui/Button"
+import { Input } from "@/components/ui/Input"
+import { Select } from "@/components/ui/Select"
 
 export type ExpenseFormValues = {
   projectId: string
@@ -16,6 +19,21 @@ export type ExpenseFormValues = {
   amountTTC: number
   paymentMethod?: string
   receiptId?: string
+}
+
+type CategoryOption = { _id: string; name: string }
+type VendorOption = { _id: string; name: string }
+
+const PAYMENT_METHODS = ["CB", "Espèces", "Virement", "Chèque", "Prélèvement", "PayPal", "Ticket restaurant"] as const
+const OTHER_VALUE = "__other__"
+const CURRENCIES = ["EUR", "USD", "GBP"] as const
+
+type CurrencyCode = (typeof CURRENCIES)[number]
+
+function normalizeCurrency(value: string | undefined): CurrencyCode {
+  const upper = (value || "EUR").trim().toUpperCase()
+  if (upper === "USD" || upper === "GBP") return upper
+  return "EUR"
 }
 
 export function ExpenseForm({
@@ -37,7 +55,7 @@ export function ExpenseForm({
     category: initialValues.category || "",
     vendor: initialValues.vendor || "",
     description: initialValues.description || "",
-    currency: initialValues.currency || "EUR",
+    currency: normalizeCurrency(initialValues.currency),
     amountHT: initialValues.amountHT,
     vatRate: initialValues.vatRate,
     amountVAT: initialValues.amountVAT,
@@ -48,6 +66,52 @@ export function ExpenseForm({
   const [loading, setLoading] = useState(false)
 
   const canSubmit = useMemo(() => Boolean(values.projectId) && values.amountTTC > 0, [values.projectId, values.amountTTC])
+
+  const [categories, setCategories] = useState<CategoryOption[]>([])
+  const [vendors, setVendors] = useState<VendorOption[]>([])
+  const [categorySelect, setCategorySelect] = useState<string>("")
+  const [vendorSelect, setVendorSelect] = useState<string>("")
+  const [paymentSelect, setPaymentSelect] = useState<string>(() => {
+    const m = (initialValues.paymentMethod || "").trim()
+    if (!m) return ""
+    return (PAYMENT_METHODS as readonly string[]).includes(m) ? m : OTHER_VALUE
+  })
+
+  useEffect(() => {
+    fetch("/api/categories", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("categories"))))
+      .then((j: { categories: CategoryOption[] }) => {
+        const list = j.categories || []
+        setCategories(list)
+        setCategorySelect((curr) => {
+          if (curr) return curr
+          const current = (initialValues.category || "").trim()
+          if (!current) return ""
+          return list.some((c) => c.name === current) ? current : OTHER_VALUE
+        })
+      })
+      .catch(() => {
+        setCategories([])
+        toast.push("error", "Impossible de charger les catégories")
+      })
+
+    fetch("/api/vendors", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("vendors"))))
+      .then((j: { vendors: VendorOption[] }) => {
+        const list = j.vendors || []
+        setVendors(list)
+        setVendorSelect((curr) => {
+          if (curr) return curr
+          const current = (initialValues.vendor || "").trim()
+          if (!current) return ""
+          return list.some((v) => v.name === current) ? current : OTHER_VALUE
+        })
+      })
+      .catch(() => {
+        setVendors([])
+        toast.push("error", "Impossible de charger les fournisseurs")
+      })
+  }, [toast])
 
   async function submit() {
     if (!canSubmit) return
@@ -73,116 +137,163 @@ export function ExpenseForm({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="text-sm">
-          <div className="mb-1 text-zinc-700">Projet (ID)</div>
-          <input
-            value={values.projectId}
-            onChange={(e) => setValues((v) => ({ ...v, projectId: e.target.value }))}
-            readOnly={projectLocked}
-            className="w-full rounded-lg border px-3 py-2 outline-none focus:ring-2 focus:ring-zinc-200"
-            placeholder="Sélectionnez un projet"
-          />
-        </label>
-        <label className="text-sm">
-          <div className="mb-1 text-zinc-700">Date</div>
-          <input
-            value={values.date}
-            onChange={(e) => setValues((v) => ({ ...v, date: e.target.value }))}
-            type="date"
-            className="w-full rounded-lg border px-3 py-2 outline-none focus:ring-2 focus:ring-zinc-200"
-          />
-        </label>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="text-sm">
-          <div className="mb-1 text-zinc-700">Fournisseur</div>
-          <input
-            value={values.vendor || ""}
-            onChange={(e) => setValues((v) => ({ ...v, vendor: e.target.value }))}
-            className="w-full rounded-lg border px-3 py-2 outline-none focus:ring-2 focus:ring-zinc-200"
-          />
-        </label>
-        <label className="text-sm">
-          <div className="mb-1 text-zinc-700">Catégorie</div>
-          <input
-            value={values.category || ""}
-            onChange={(e) => setValues((v) => ({ ...v, category: e.target.value }))}
-            className="w-full rounded-lg border px-3 py-2 outline-none focus:ring-2 focus:ring-zinc-200"
-          />
-        </label>
-      </div>
-
-      <label className="text-sm">
-        <div className="mb-1 text-zinc-700">Description / Note</div>
-        <input
-          value={values.description || ""}
-          onChange={(e) => setValues((v) => ({ ...v, description: e.target.value }))}
-          className="w-full rounded-lg border px-3 py-2 outline-none focus:ring-2 focus:ring-zinc-200"
+        <Input
+          label="Projet (ID)"
+          value={values.projectId}
+          onChange={(e) => setValues((v) => ({ ...v, projectId: e.target.value }))}
+          readOnly={projectLocked}
+          description={projectLocked ? "Sélectionné dans l’écran précédent." : undefined}
+          placeholder="Sélectionnez un projet"
+          required
         />
-      </label>
+        <Input
+          label="Date"
+          value={values.date}
+          onChange={(e) => setValues((v) => ({ ...v, date: e.target.value }))}
+          type="date"
+          required
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-2">
+          <Select
+            label="Fournisseur"
+            value={vendorSelect}
+            onChange={(e) => {
+              const next = e.target.value
+              setVendorSelect(next)
+              if (next !== OTHER_VALUE) setValues((v) => ({ ...v, vendor: next || "" }))
+            }}
+          >
+            <option value="">Sélectionner…</option>
+            {vendors.map((v) => (
+              <option key={v._id} value={v.name}>
+                {v.name}
+              </option>
+            ))}
+            <option value={OTHER_VALUE}>Autre…</option>
+          </Select>
+          {vendorSelect === OTHER_VALUE ? (
+            <Input
+              label="Fournisseur (autre)"
+              value={values.vendor || ""}
+              onChange={(e) => setValues((v) => ({ ...v, vendor: e.target.value }))}
+              placeholder="Saisir un fournisseur"
+            />
+          ) : null}
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Select
+            label="Catégorie"
+            value={categorySelect}
+            onChange={(e) => {
+              const next = e.target.value
+              setCategorySelect(next)
+              if (next !== OTHER_VALUE) setValues((v) => ({ ...v, category: next || "" }))
+            }}
+          >
+            <option value="">Sélectionner…</option>
+            {categories.map((c) => (
+              <option key={c._id} value={c.name}>
+                {c.name}
+              </option>
+            ))}
+            <option value={OTHER_VALUE}>Autre…</option>
+          </Select>
+          {categorySelect === OTHER_VALUE ? (
+            <Input
+              label="Catégorie (autre)"
+              value={values.category || ""}
+              onChange={(e) => setValues((v) => ({ ...v, category: e.target.value }))}
+              placeholder="Saisir une catégorie"
+            />
+          ) : null}
+        </div>
+      </div>
+
+      <Input
+        label="Description / Note"
+        value={values.description || ""}
+        onChange={(e) => setValues((v) => ({ ...v, description: e.target.value }))}
+        placeholder="Ex: Dîner équipe"
+      />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-        <label className="text-sm">
-          <div className="mb-1 text-zinc-700">Devise</div>
-          <input
-            value={values.currency || "EUR"}
-            onChange={(e) => setValues((v) => ({ ...v, currency: e.target.value.toUpperCase().slice(0, 3) }))}
-            className="w-full rounded-lg border px-3 py-2 outline-none focus:ring-2 focus:ring-zinc-200"
-          />
-        </label>
-        <label className="text-sm">
-          <div className="mb-1 text-zinc-700">HT</div>
-          <input
-            value={values.amountHT ?? ""}
-            onChange={(e) => setValues((v) => ({ ...v, amountHT: e.target.value === "" ? undefined : Number(e.target.value) }))}
-            type="number"
-            step="0.01"
-            className="w-full rounded-lg border px-3 py-2 outline-none focus:ring-2 focus:ring-zinc-200"
-          />
-        </label>
-        <label className="text-sm">
-          <div className="mb-1 text-zinc-700">TVA %</div>
-          <input
-            value={values.vatRate ?? ""}
-            onChange={(e) => setValues((v) => ({ ...v, vatRate: e.target.value === "" ? undefined : Number(e.target.value) }))}
-            type="number"
-            step="0.01"
-            className="w-full rounded-lg border px-3 py-2 outline-none focus:ring-2 focus:ring-zinc-200"
-          />
-        </label>
-        <label className="text-sm">
-          <div className="mb-1 text-zinc-700">TTC</div>
-          <input
-            value={values.amountTTC}
-            onChange={(e) => setValues((v) => ({ ...v, amountTTC: Number(e.target.value) }))}
-            type="number"
-            step="0.01"
-            className="w-full rounded-lg border px-3 py-2 outline-none focus:ring-2 focus:ring-zinc-200"
-            required
-          />
-        </label>
+        <Select label="Devise" value={values.currency || "EUR"} onChange={(e) => setValues((v) => ({ ...v, currency: e.target.value }))}>
+          {CURRENCIES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </Select>
+        <Input
+          label="HT"
+          value={values.amountHT ?? ""}
+          onChange={(e) =>
+            setValues((v) => ({ ...v, amountHT: e.target.value === "" ? undefined : Number(e.target.value) }))
+          }
+          type="number"
+          step="0.01"
+          inputMode="decimal"
+        />
+        <Input
+          label="TVA %"
+          value={values.vatRate ?? ""}
+          onChange={(e) =>
+            setValues((v) => ({ ...v, vatRate: e.target.value === "" ? undefined : Number(e.target.value) }))
+          }
+          type="number"
+          step="0.01"
+          inputMode="decimal"
+        />
+        <Input
+          label="TTC"
+          value={values.amountTTC}
+          onChange={(e) => setValues((v) => ({ ...v, amountTTC: Number(e.target.value) }))}
+          type="number"
+          step="0.01"
+          inputMode="decimal"
+          required
+        />
       </div>
 
-      <label className="text-sm">
-        <div className="mb-1 text-zinc-700">Moyen de paiement</div>
-        <input
-          value={values.paymentMethod || ""}
-          onChange={(e) => setValues((v) => ({ ...v, paymentMethod: e.target.value }))}
-          className="w-full rounded-lg border px-3 py-2 outline-none focus:ring-2 focus:ring-zinc-200"
-        />
-      </label>
-
-      <div className="flex justify-end gap-2">
-        <button
-          onClick={submit}
-          disabled={loading || !canSubmit}
-          className="rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-60"
+      <div className="flex flex-col gap-2">
+        <Select
+          label="Moyen de paiement"
+          value={paymentSelect}
+          onChange={(e) => {
+            const next = e.target.value
+            setPaymentSelect(next)
+            if (next !== OTHER_VALUE) setValues((v) => ({ ...v, paymentMethod: next || "" }))
+          }}
         >
-          {loading ? "Enregistrement..." : mode === "create" ? "Créer" : "Enregistrer"}
-        </button>
+          <option value="">Sélectionner…</option>
+          {PAYMENT_METHODS.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+          <option value={OTHER_VALUE}>Autre…</option>
+        </Select>
+
+        {paymentSelect === OTHER_VALUE ? (
+          <Input
+            label="Moyen de paiement (autre)"
+            value={values.paymentMethod || ""}
+            onChange={(e) => setValues((v) => ({ ...v, paymentMethod: e.target.value }))}
+            placeholder="Saisir un moyen de paiement"
+          />
+        ) : null}
+      </div>
+
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Button onClick={submit} loading={loading} disabled={!canSubmit}>
+          {mode === "create" ? "Créer" : "Enregistrer"}
+        </Button>
       </div>
     </div>
   )

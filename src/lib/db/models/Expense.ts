@@ -13,6 +13,9 @@ const ExpenseSchema = new Schema(
     vatRate: { type: Number },
     amountVAT: { type: Number },
     amountTTC: { type: Number, required: true },
+    amountBaseEUR: { type: Number },
+    fxRate: { type: Number },
+    fxDate: { type: String, trim: true },
     paymentMethod: { type: String, trim: true },
     receiptId: { type: Schema.Types.ObjectId, ref: "Receipt" }
   },
@@ -23,4 +26,3 @@ export type ExpenseDoc = InferSchemaType<typeof ExpenseSchema> & { _id: mongoose
 
 export const Expense: Model<ExpenseDoc> =
   (models.Expense as Model<ExpenseDoc>) || mongoose.model<ExpenseDoc>("Expense", ExpenseSchema)
-

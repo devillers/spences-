@@ -2,6 +2,8 @@
 
 import { useState } from "react"
 import { useToast } from "@/components/shared/Toast"
+import { Button } from "@/components/ui/Button"
+import { Sparkles } from "lucide-react"
 
 type ReceiptExtracted = {
   merchantName?: string
@@ -41,13 +43,9 @@ export function ReceiptAnalyzer({
   }
 
   return (
-    <button
-      onClick={analyze}
-      disabled={loading}
-      className="rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-60"
-    >
-      {loading ? "Analyse..." : "Analyser (OCR Azure)"}
-    </button>
+    <Button onClick={analyze} loading={loading}>
+      <Sparkles className="h-4 w-4" />
+      Analyser (OCR Azure)
+    </Button>
   )
 }
-

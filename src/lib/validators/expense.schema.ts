@@ -6,7 +6,7 @@ export const ExpenseSchema = z.object({
   category: z.string().trim().max(80).optional(),
   vendor: z.string().trim().max(120).optional(),
   description: z.string().trim().max(500).optional(),
-  currency: z.string().trim().min(3).max(3).default("EUR").optional(),
+  currency: z.enum(["EUR", "USD", "GBP"]).default("EUR"),
   amountHT: z.number().nonnegative().optional(),
   vatRate: z.number().nonnegative().max(100).optional(),
   amountVAT: z.number().nonnegative().optional(),
@@ -21,4 +21,3 @@ export const UpdateExpenseSchema = ExpenseSchema.partial().extend({
 
 export type ExpenseInput = z.infer<typeof ExpenseSchema>
 export type UpdateExpenseInput = z.infer<typeof UpdateExpenseSchema>
-

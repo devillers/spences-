@@ -10,7 +10,7 @@ export async function middleware(req: NextRequest) {
 
   const isApiAdmin = pathname.startsWith("/api/admin/")
   const isAdminArea = pathname.startsWith("/admin")
-  const isAppArea = pathname.startsWith("/dashboard") || pathname.startsWith("/depenses")
+  const isAppArea = pathname.startsWith("/dashboard") || pathname.startsWith("/depenses") || pathname.startsWith("/recettes")
 
   if (!token) {
     if (isApiAdmin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -34,5 +34,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/depenses/:path*", "/admin/:path*", "/api/admin/:path*"]
+  matcher: ["/dashboard/:path*", "/depenses/:path*", "/recettes/:path*", "/admin/:path*", "/api/admin/:path*"]
 }
